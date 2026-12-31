@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import desk
 import instagram_worker as ig
@@ -94,6 +95,42 @@ class Schedule(unittest.TestCase):
             db.execute('UPDATE outbox SET due=0')
         with self.assertRaises(outbox.Hold):
             self.deliver(self.fail)
+        with self.assertRaises(outbox.Hold):
+            outbox.preflight(self.lib,self.code)
+
+    def test_offline_check_matches_delivery_deadline(self):
+        self.reserve()
+        deadline=self.slot.timestamp()+outbox.WINDOW
+        with patch('outbox.time.time',return_value=deadline-1):
+            row,stamp=outbox.preflight(self.lib,self.code)
+            self.assertEqual((row['id'],stamp),(self.key,self.slot.timestamp()))
+        with patch('outbox.time.time',return_value=deadline):
+            with self.assertRaisesRegex(outbox.Hold,'window closed'):
+                outbox.preflight(self.lib,self.code)
+            self.assertEqual(self.lib.snapshot()[0]['state'],'missed')
+            self.assertEqual(self.deliver(self.fail,outbox.WINDOW),'missed')
+
+    def test_draft_drift_is_held_by_both_paths(self):
+        self.reserve()
+        with closing(sqlite3.connect(self.lib.db)) as db,db:
+            db.execute("UPDATE drafts SET caption='Edited after approval'")
+        with self.assertRaisesRegex(outbox.Hold,'differs'):
+            outbox.preflight(self.lib,self.code)
+        with self.assertRaisesRegex(outbox.Hold,'differs'):
+            self.deliver(self.fail)
+        self.assertEqual(self.lib.snapshot()[0]['state'],'queued')
+
+    def test_clock_steps_back_during_read(self):
+        self.reserve()
+        times=iter([self.slot.timestamp(),self.slot.timestamp()-1])
+        self.assertEqual(outbox.deliver(self.lib,self.code,'fixture',self.fail,lambda:next(times)),'early')
+        self.assertEqual(self.lib.snapshot()[0]['state'],'queued')
+
+    def test_reservation_does_not_finish_after_slot(self):
+        times=[self.slot.timestamp()-1,self.slot.timestamp()]
+        with patch('outbox.time.time',side_effect=times),self.assertRaisesRegex(outbox.Hold,'time passed'):
+            self.reserve()
+        self.assertTrue(self.lib.snapshot()[0]['editable'])
 
     def test_mock_instagram_with_processing(self):
         self.reserve()

@@ -8,7 +8,7 @@ ReelDesk is a local video scheduler for Windows. Import a clip, preview it, set 
 
 ## Start on Windows
 
-Use Python 3.13. In PowerShell, open the extracted folder and run the following once.
+Download the [source ZIP from the latest release](https://github.com/crawfishnights/ReelDesk/releases/latest), extract it and open PowerShell in the folder containing `Start.cmd`. Install [Python 3.13](https://www.python.org/downloads/windows/) with its launcher and run these commands once.
 
 ```powershell
 py -3.13 -m venv .venv
@@ -17,13 +17,31 @@ py -3.13 -m venv .venv
 
 Double-click **Start.cmd**. Edge opens an app window if installed. Otherwise your default browser opens. The console hosts the planner on a random loopback port. Close the console to stop the server. Keep the local URL private.
 
+## Try it without an account
+
+What happens if a scheduler sends a video but never gets an answer? Retrying might post the same video twice. Run this offline walkthrough to see both a confirmed delivery and a lost reply.
+
+```powershell
+.\.venv\Scripts\python.exe demo.py
+```
+
+The demo generates a one-second test clip, schedules it, reopens the queue from disk and advances a simulated clock. It uses temporary libraries and an in-memory provider. No network, token or personal files are needed.
+
+| Simulated event | Queue behavior |
+| --- | --- |
+| One second early | No delivery attempt |
+| Receipt received | One attempt, marked posted |
+| Reply lost | One attempt, marked uncertain for manual review |
+| Worker runs again | Neither job is sent twice |
+
+For a real uncertain job, check your account and provider history before taking any action. Duplicate prevention covers this local queue. Another scheduler can still send a copy.
+
 ## Plan a Reel
 
 1. Choose **Add Reel** and select a trusted MP4 up to 300 MB. Use H.264 for browser compatibility. A local copy is stored in the library.
 2. Enter a title. Include an Instagram handle and caption to save a planned time, or leave the time blank to save a draft. Times display in the computer's local zone.
 3. Select **Local** to review the result. **Edit local plan** changes only a planner record. Clear its time to return to a draft. The same account cannot reserve two local plans in the same minute.
 4. Use **Needs review** to inspect holds and uncertain receipts. **Refresh** rereads the local database and the optional adapter. Check the original provider for current status.
-
 5. Select a timed local plan and choose **Review & schedule** → **Check video**. Check the file, account, caption and time. Confirm and choose **Schedule locally**. Look under **Scheduled** for the queued job. **Return to editing** releases a pending reservation and keeps the clip. A changed video or time requires a new review.
 
 Planning and scheduling need no credentials. The desktop app cannot send anything by itself. Its handle field is a label until a worker verifies it.
@@ -35,6 +53,8 @@ Expand **Reserved job review code** and copy the code. Check a standalone reserv
 ```powershell
 .\.venv\Scripts\python.exe instagram_worker.py --review REVIEW_CODE
 ```
+
+The offline check compares the approval, current draft, file and scheduled time. It rejects a missed window. It cannot validate credentials, confirm that Instagram will accept the media or reserve a slot on Instagram.
 
 The following command can publish a real Reel. Only run it for your own authorized account. Replace the placeholders and use `--ai yes` if AI disclosure is required for your content. Check [Meta's publishing requirements](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/content-publishing/) before scheduling.
 

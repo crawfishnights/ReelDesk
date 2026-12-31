@@ -1,6 +1,7 @@
 *
 !/.gitignore
 !/desk.py
+!/demo.py
 !/outbox.py
 !/instagram_worker.py
 !/test_outbox.py

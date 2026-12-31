@@ -1,6 +1,5 @@
 """One supervised job per invocation. Never imported by the desktop server."""
 import argparse
-from contextlib import closing
 from datetime import datetime
 import getpass
 import http.client
@@ -8,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import sqlite3
 import sys
 import time
 from urllib.parse import urlencode
@@ -116,15 +114,7 @@ def main():
     parser.add_argument('--ai',choices=['yes','no'])
     args=parser.parse_args()
     lib=desk.Library(Path(os.getenv('LOCALAPPDATA',Path.home()))/'ReelDesk')
-    with closing(sqlite3.connect(lib.db)) as db:
-        job=db.execute("SELECT payload,due FROM outbox WHERE review=? AND state='queued'",
-                       (args.review,)).fetchone()
-    if not job:
-        raise outbox.Hold('No matching queued review.')
-    payload,due=job
-    row=json.loads(payload)
-    require(outbox.digest(payload)==args.review)
-    outbox.video(lib.home,row)
+    row,due=outbox.preflight(lib,args.review)
     print('Account @'+row['account'],datetime.fromtimestamp(due).astimezone(),flush=True)
     if not args.live:
         print('Local check passed. No connection or delivery.')

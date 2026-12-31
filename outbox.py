@@ -88,9 +88,38 @@ def review(db, home, row, action, request, external, reviews):
                     master=row['hash'],delivery=row['hash'],bytes=len(data))
     if action!='reserve' or previous!=(slot,code) or request['review']!=code:
         raise Hold('The plan changed. Run a fresh review before scheduling.')
+    if due<=time.time():
+        raise Hold('The release time passed while checking the file. Choose a future time.')
     db.execute("INSERT INTO outbox VALUES(?,?,?,?,'queued',?,NULL)",
                (key,code,payload,due,int(time.time())))
     return {'reserved':True}
+
+
+def verify_job(db, job, code):
+    """The stored job, approval and current draft must describe the same release."""
+    if digest(job['payload'])!=code:
+        raise Hold('Review code does not match the saved release.')
+    row = json.loads(job['payload'])
+    draft = db.execute('SELECT * FROM drafts WHERE id=?',(job['id'],)).fetchone()
+    if (not draft or encode(draft)!=job['payload'] or
+            datetime.fromisoformat(row['slot']).timestamp()!=job['due']):
+        raise Hold('The draft or release time differs from the reviewed job.')
+    return row
+
+
+def preflight(library, code):
+    """Validate offline without claiming, editing or connecting to a provider."""
+    with closing(sqlite3.connect(library.db.as_uri()+'?mode=ro',uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute('BEGIN')
+        job = db.execute("SELECT * FROM outbox WHERE review=? AND state='queued'",(code,)).fetchone()
+        if not job:
+            raise Hold('No matching queued review.')
+        row = verify_job(db,job,code)
+        video(library.home,row)
+        if time.time()>=job['due']+WINDOW:
+            raise Hold('Delivery window closed. Return to editing and choose a future time.')
+        return row,job['due']
 
 
 def deliver(library, code, account, send, clock=time.time):
@@ -106,14 +135,15 @@ def deliver(library, code, account, send, clock=time.time):
             job = db.execute('SELECT * FROM outbox WHERE review=?',(code,)).fetchone()
             if not job or job['state']!='queued':
                 return 'idle'
-            row = json.loads(job['payload'])
-            if (digest(job['payload'])!=code or row['account']!=account or job['id']!=row['id']
-                    or datetime.fromisoformat(row['slot']).timestamp()!=job['due']):
+            row = verify_job(db,job,code)
+            if row['account']!=account:
                 raise Hold('Check the account and reviewed release.')
             if clock()<job['due']:
                 return 'early'
             data = video(library.home,row)
             now = int(clock())
+            if now<job['due']:
+                return 'early'
             if now>=job['due']+WINDOW:
                 return 'missed'
             db.execute("UPDATE outbox SET state='sending',updated=? WHERE review=?",(now,code))
