@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReelDesk • Release queue</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
+<body>
+<header><img src="mark.svg" width="32" height="32" alt=""><strong>ReelDesk</strong>
+<span class="mode" id="mode">Local planner</span><span class="spacer"></span>
+<button id="refresh" title="Reload local records"><svg viewBox="0 0 24 24"><path d="M20 9A8 8 0 1 0 20 15M20 4v6h-6"/></svg><span>Refresh</span></button>
+<button class="primary" id="add"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Add Reel</button></header>
+<div id="alert" role="alert" hidden></div>
+<main>
+<section class="queue">
+<div class="heading"><h1>Release queue</h1><select id="profile" aria-label="Filter by account"><option value="">All accounts</option></select></div>
+<div class="filters"><nav id="filters" aria-label="Queue filters"></nav>
+<label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search Reels" id="query" aria-label="Search Reels"></label></div>
+<div class="columns"><span>Reel</span><span id="zone">Local time</span><span>Status</span></div>
+<div id="rows" aria-live="polite">Reading local records…</div>
+</section>
+<aside id="inspector" aria-label="Selected Reel" tabindex="-1">
+<div class="sidehead"><button id="back">Back to queue</button><h2>Preview</h2><span class="spacer"></span><span id="duration"></span></div>
+<div id="details" hidden>
+<div class="player"><video id="player" muted controls playsinline preload="metadata"></video></div>
+<h3 id="title"></h3><p id="meta"></p>
+<div id="notice"></div>
+<button id="review" class="primary" hidden>Review in publisher</button>
+<button id="release" hidden>Return to editing</button>
+<details id="reservedCode" hidden><summary>Reserved job review code</summary><code id="jobCode"></code></details>
+<div class="captionhead"><strong>Caption</strong><button id="copy">Copy caption</button></div>
+<p id="caption"></p>
+<button id="edit" class="primary">Edit local plan</button>
+</div>
+<p id="empty">Choose a Reel to review its video and caption.</p>
+</aside>
+</main>
+<dialog id="editor" aria-labelledby="editTitle">
+<form id="draft">
+<h2 id="editTitle">Add a Reel</h2>
+<p class="hint">Saved on this computer only. Plans never post automatically.</p>
+<label id="fileLabel">Video · MP4 up to 300 MB<input type="file" accept="video/mp4,.mp4" id="file"></label>
+<label>Title<input id="name" required maxlength="100" autocomplete="off"></label>
+<label>Caption<textarea id="text" rows="4" maxlength="2200"></textarea></label>
+<div class="split"><label>Instagram handle<input id="handle" placeholder="@account" maxlength="31" autocomplete="off"></label>
+<label>Planned time · local<input type="datetime-local" id="slot"></label></div>
+<p class="hint">Leave the time blank to save a draft.</p><p id="error" role="alert"></p>
+<footer><button id="cancel" type="button">Cancel</button><button id="save" class="primary">Save draft</button></footer>
+</form></dialog>
+<dialog id="publisher" aria-labelledby="publisherTitle">
+<form id="checkRelease">
+<h2 id="publisherTitle">Review release</h2>
+<p class="hint" id="destination"></p>
+<label><span id="timeLabel">Release time · Chicago</span><select id="times" required></select></label>
+<p class="hint" id="simulationHint"></p>
+<div id="progress" role="status"></div>
+<section id="proof" hidden>
+<p id="reviewCaption"></p>
+<details><summary>File checks and review code</summary><dl id="checks"></dl></details>
+<div id="blockers"></div>
+<label id="consent"><input id="confirm" type="checkbox">I checked the video, caption, account and time. Reserve this job locally.</label>
+</section>
+<p id="engineError" role="alert"></p>
+<footer><button type="button" id="dismiss">Close</button>
+<button class="primary" id="rehearse">Run rehearsal</button>
+<button class="primary" type="button" id="reserve" hidden disabled>Reserve locally</button></footer>
+</form></dialog>
+</body></html>
